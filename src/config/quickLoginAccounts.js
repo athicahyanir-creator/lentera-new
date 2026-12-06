@@ -1,49 +1,40 @@
 /**
- * Konfigurasi lokal akun simulasi untuk Quick Login (KHUSUS development).
- * Kredensial dibaca dari variabel lingkungan lokal (.env.development.local)
- * dan hanya dieksekusi ketika import.meta.env.DEV bernilai true.
+ * Daftar akun demo resmi LENTERA untuk Quick Login berdasarkan role.
+ *
+ * Keamanan:
+ * - Hanya menyimpan alamat email akun demo (tidak pernah menyimpan password).
+ * - Autentikasi tetap dilakukan pengguna melalui form login dengan
+ *   Supabase Auth (signInWithPassword) dan validasi tabel profiles & roles.
  */
 export function getQuickLoginAccounts() {
-  if (!import.meta.env.DEV) {
-    return [];
-  }
-
   return [
     {
       role: 'admin',
       label: 'Admin',
-      description: 'Masuk cepat ke Dashboard Admin',
+      description: 'Kelola pengguna, program & audit',
       icon: 'shield-check',
-      email: (import.meta.env.VITE_DEV_ADMIN_EMAIL || '').trim(),
-      password: import.meta.env.VITE_DEV_ADMIN_PASSWORD || '',
-      envPrefix: 'VITE_DEV_ADMIN',
+      email: 'admin.simulasi@lentera.local',
     },
     {
       role: 'petugas',
       label: 'Petugas',
-      description: 'Masuk cepat ke Dashboard Petugas',
+      description: 'Verifikasi, scan QR & layanan',
       icon: 'clipboard-check',
-      email: (import.meta.env.VITE_DEV_PETUGAS_EMAIL || '').trim(),
-      password: import.meta.env.VITE_DEV_PETUGAS_PASSWORD || '',
-      envPrefix: 'VITE_DEV_PETUGAS',
+      email: 'petugas.simulasi@lentera.local',
     },
     {
       role: 'mitra',
       label: 'Mitra',
-      description: 'Masuk cepat ke Dashboard Mitra',
+      description: 'Reservasi ruang & laporan mitra',
       icon: 'handshake',
-      email: (import.meta.env.VITE_DEV_MITRA_EMAIL || '').trim(),
-      password: import.meta.env.VITE_DEV_MITRA_PASSWORD || '',
-      envPrefix: 'VITE_DEV_MITRA',
+      email: 'mitra.simulasi@lentera.local',
     },
     {
       role: 'masyarakat',
       label: 'Masyarakat',
-      description: 'Masuk cepat ke Dashboard Masyarakat',
+      description: 'Katalog program, QR & AI Chat',
       icon: 'user',
-      email: (import.meta.env.VITE_DEV_MASYARAKAT_EMAIL || '').trim(),
-      password: import.meta.env.VITE_DEV_MASYARAKAT_PASSWORD || '',
-      envPrefix: 'VITE_DEV_MASYARAKAT',
+      email: 'masyarakat.simulasi@lentera.local',
     },
   ];
 }

@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, Loader2, LogIn, Zap } from 'lucide-react';
 import BrandLogo from '../../components/common/BrandLogo';
 import IconResolver from '../../components/common/IconResolver';
-import { PORTAL_ROLE_CARDS, ROLE_META } from '../../config/navigation';
+import { ROLE_META } from '../../config/navigation';
 import { getQuickLoginAccounts } from '../../config/quickLoginAccounts';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -17,14 +17,15 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [quickLoadingRole, setQuickLoadingRole] = useState(null);
+  const [selectedDemoRole, setSelectedDemoRole] = useState(null);
 
   const emailInputRef = useRef(null);
-  const { user, loading, isAuthenticated, loginWithEmail } = useAuth();
+  const passwordInputRef = useRef(null);
+  const { user, loading, isAuthenticated, loginWithEmail, logout } = useAuth();
   const navigate = useNavigate();
 
-  const quickLoginAccounts = import.meta.env.DEV ? getQuickLoginAccounts() : [];
-  const isBusy = isSubmitting || quickLoadingRole !== null;
+  const quickLoginAccounts = getQuickLoginAccounts();
+  const isBusy = isSubmitting;
 
   useEffect(() => {
     try {
@@ -75,56 +76,54 @@ export default function LoginPage() {
       return;
     }
 
+    const selectedDemoAccount = quickLoginAccounts.find(
+      (item) =>
+        item.role === selectedDemoRole &&
+        item.email.toLowerCase() === trimmedEmail.toLowerCase()
+    );
+
     persistRememberedEmail(trimmedEmail, rememberEmail);
     setIsSubmitting(true);
 
     try {
-      const result = await loginWithEmail(trimmedEmail, password);
+      const result = await loginWithEmail(trimmedEmail, password, {
+        expectedRole: selectedDemoAccount?.role || null,
+      });
       if (!result.ok) {
         setErrorMessage(result.message);
         return;
       }
+
+      if (
+        selectedDemoAccount &&
+        result.user?.role !== selectedDemoAccount.role
+      ) {
+        await logout();
+        setErrorMessage(
+          `Login ditolak: peran akun di database (${
+            result.user?.roleDisplay || result.user?.role || 'tidak diketahui'
+          }) tidak sesuai dengan peran ${selectedDemoAccount.label} yang dipilih.`
+        );
+        return;
+      }
+
       navigate(result.redirectTo, { replace: true });
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleQuickLogin = async (account) => {
-    if (!import.meta.env.DEV || isBusy) return;
+  const handleSelectQuickAccount = (account) => {
+    if (isBusy) return;
 
     setErrorMessage('');
-    setInfoMessage('');
-
-    if (!account.email || !account.password) {
-      setErrorMessage(
-        `Akun simulasi ${account.label} belum dikonfigurasi. Isi ${account.envPrefix}_EMAIL dan ${account.envPrefix}_PASSWORD di file .env.development.local lalu muat ulang server dev.`
-      );
-      return;
-    }
-
-    setQuickLoadingRole(account.role);
-
-    try {
-      const result = await loginWithEmail(account.email, account.password);
-      if (!result.ok) {
-        setErrorMessage(
-          `Quick Login ${account.label} gagal: ${result.message}`
-        );
-        return;
-      }
-      navigate(result.redirectTo, { replace: true });
-    } finally {
-      setQuickLoadingRole(null);
-    }
-  };
-
-  const handleRoleHint = (roleLabel) => {
-    setErrorMessage('');
+    setEmail(account.email);
+    setPassword('');
+    setSelectedDemoRole(account.role);
     setInfoMessage(
-      `Silakan masukkan email dan password akun ${roleLabel} Anda yang terdaftar untuk masuk.`
+      `Email demo ${account.label} (${account.email}) sudah diisi. Silakan masukkan password lalu klik Masuk.`
     );
-    emailInputRef.current?.focus();
+    passwordInputRef.current?.focus();
   };
 
   return (
@@ -174,7 +173,20 @@ export default function LoginPage() {
               id="login-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                const nextEmail = e.target.value;
+                setEmail(nextEmail);
+                if (selectedDemoRole) {
+                  const matched = quickLoginAccounts.find(
+                    (item) =>
+                      item.role === selectedDemoRole &&
+                      item.email.toLowerCase() === nextEmail.trim().toLowerCase()
+                  );
+                  if (!matched) {
+                    setSelectedDemoRole(null);
+                  }
+                }
+              }}
               placeholder="nama@contoh.id"
               autoComplete="email"
               disabled={isBusy}
@@ -189,6 +201,7 @@ export default function LoginPage() {
             </label>
             <div className="relative">
               <input
+                ref={passwordInputRef}
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
@@ -243,100 +256,64 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Bagian Bawah: Quick Login (HANYA Mode Development) atau Portal Peran (Production) */}
-        {import.meta.env.DEV ? (
-          <>
-            <div className="flex items-center gap-3 my-6">
-              <div className="h-px bg-slate-200 flex-1" />
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full">
-                <Zap className="w-3 h-3" />
-                <span>AKSES CEPAT ROLE (DEV)</span>
-              </span>
-              <div className="h-px bg-slate-200 flex-1" />
-            </div>
+        {/* Bagian Bawah: Quick Login Akun Demo berdasarkan Role */}
+        <div className="flex items-center gap-3 my-6">
+          <div className="h-px bg-slate-200 flex-1" />
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full">
+            <Zap className="w-3 h-3" />
+            <span>AKSES CEPAT ROLE</span>
+          </span>
+          <div className="h-px bg-slate-200 flex-1" />
+        </div>
 
-            <div className="text-center mb-4">
-              <h2 className="text-base font-bold text-navy-900 mb-1">
-                Quick Login Simulasi Lokal
-              </h2>
-              <p className="text-xs text-slate-500 m-0">
-                Masuk otomatis ke dashboard sesuai peran (hanya aktif saat mode development).
-              </p>
-            </div>
+        <div className="text-center mb-4">
+          <h2 className="text-base font-bold text-navy-900 mb-1">
+            Quick Login Akun Demo
+          </h2>
+          <p className="text-xs text-slate-500 m-0">
+            Pilih peran untuk mengisi email akun demo secara otomatis, lalu masukkan password Anda.
+          </p>
+        </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              {quickLoginAccounts.map((account) => {
-                const isCardLoading = quickLoadingRole === account.role;
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleQuickLogin(account)}
-                    className="min-h-[116px] flex flex-col items-center justify-center gap-1.5 px-3 py-3.5 rounded-2xl border border-slate-200 bg-white text-slate-800 hover:border-teal-600 hover:bg-teal-50/70 hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 transition-all text-center group shadow-sm"
-                  >
-                    {isCardLoading ? (
-                      <Loader2 className="w-6 h-6 text-teal-600 animate-spin" />
-                    ) : (
-                      <IconResolver
-                        name={account.icon}
-                        className="w-6 h-6 text-teal-600 group-hover:scale-110 transition-transform"
-                      />
-                    )}
-                    <strong className="text-sm font-bold text-navy-900">
-                      {account.label}
-                    </strong>
-                    <span className="text-[11px] text-slate-500 leading-snug">
-                      {isCardLoading ? 'Menghubungkan...' : account.description}
-                    </span>
-                    <span className="text-[11px] font-semibold text-teal-700 mt-0.5">
-                      {isCardLoading ? 'Mohon tunggu' : 'Masuk Cepat →'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="grid grid-cols-2 gap-3">
+          {quickLoginAccounts.map((account) => {
+            const isSelected = selectedDemoRole === account.role;
+            return (
+              <button
+                key={account.role}
+                type="button"
+                disabled={isBusy}
+                onClick={() => handleSelectQuickAccount(account)}
+                aria-pressed={isSelected}
+                className={`min-h-[116px] flex flex-col items-center justify-center gap-1.5 px-3 py-3.5 rounded-2xl border text-slate-800 hover:border-teal-600 hover:bg-teal-50/70 hover:-translate-y-0.5 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0 transition-all text-center group shadow-sm ${
+                  isSelected
+                    ? 'border-teal-600 bg-teal-50/80 ring-2 ring-teal-500/20'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
+                <IconResolver
+                  name={account.icon}
+                  className="w-6 h-6 text-teal-600 group-hover:scale-110 transition-transform"
+                />
+                <strong className="text-sm font-bold text-navy-900">
+                  {account.label}
+                </strong>
+                <span className="text-[11px] text-slate-500 leading-snug">
+                  {account.description}
+                </span>
+                <span className="text-[11px] font-semibold text-teal-700 mt-0.5">
+                  {isSelected ? 'Email Terisi ✓' : 'Isi Email Demo →'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-            <p className="text-center text-[11px] text-slate-500 mt-3.5 mb-0">
-              Fitur ini otomatis nonaktif pada build produksi &amp; Vercel.
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="flex items-center gap-3 my-6">
-              <div className="h-px bg-slate-200 flex-1" />
-              <span className="text-xs font-semibold text-slate-400">PORTAL PERAN</span>
-              <div className="h-px bg-slate-200 flex-1" />
-            </div>
-
-            <div className="text-center mb-4">
-              <h2 className="text-base font-bold text-navy-900 mb-1">Akses Sesuai Peran Akun</h2>
-              <p className="text-xs text-slate-500 m-0">
-                Setelah masuk, sistem akan mengarahkan otomatis ke dashboard peran Anda.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {PORTAL_ROLE_CARDS.map((card) => (
-                <button
-                  key={card.role}
-                  type="button"
-                  onClick={() => handleRoleHint(card.label)}
-                  className="min-h-[108px] flex flex-col items-center justify-center gap-1.5 px-3 py-3 rounded-2xl border border-slate-200 bg-white text-slate-800 hover:border-teal-600 hover:bg-teal-50/70 transition-all text-center group shadow-sm"
-                >
-                  <IconResolver
-                    name={card.icon}
-                    className="w-6 h-6 text-teal-600 group-hover:scale-110 transition-transform"
-                  />
-                  <strong className="text-sm font-bold text-navy-900">{card.label}</strong>
-                  <span className="text-[11px] text-slate-500 leading-snug">
-                    {card.description}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        <p className="text-center text-[11px] text-slate-500 mt-3.5 mb-0">
+          Login tetap diautentikasi dengan Supabase Auth dan divalidasi lewat tabel{' '}
+          <code className="text-navy-900 font-semibold">profiles</code> &amp;{' '}
+          <code className="text-navy-900 font-semibold">roles</code>.
+        </p>
 
         {/* Link Tambahan */}
         <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600">

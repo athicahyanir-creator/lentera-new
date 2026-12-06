@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import { supabase } from '../lib/supabase';
@@ -14,6 +15,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const pendingExpectedRoleRef = useRef(null);
 
   // Mengambil profil pengguna dan role dari Supabase (tabel profiles & roles)
   const fetchUserProfile = useCallback(async (authUser) => {
@@ -148,6 +150,14 @@ export function AuthProvider({ children }) {
         setTimeout(async () => {
           try {
             const profileUser = await fetchUserProfile(session.user);
+            const expectedRole = pendingExpectedRoleRef.current;
+            if (expectedRole && profileUser.role !== expectedRole) {
+              return;
+            }
+            const { data: currentSession } = await supabase.auth.getSession();
+            if (!currentSession?.session?.user) {
+              return;
+            }
             if (isMounted) setUser(profileUser);
           } catch (error) {
             console.error('Profile sync error:', error);
@@ -169,8 +179,9 @@ export function AuthProvider({ children }) {
 
   // Login menggunakan email dan password
   const loginWithEmail = useCallback(
-    async (email, password) => {
+    async (email, password, options = {}) => {
       const normalizedEmail = email.trim().toLowerCase();
+      const expectedRole = options?.expectedRole || null;
 
       if (!normalizedEmail || !password) {
         return {
@@ -178,6 +189,8 @@ export function AuthProvider({ children }) {
           message: 'Email dan password wajib diisi.',
         };
       }
+
+      pendingExpectedRoleRef.current = expectedRole;
 
       try {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -202,6 +215,21 @@ export function AuthProvider({ children }) {
 
         try {
           const profileUser = await fetchUserProfile(data.user);
+
+          if (expectedRole && profileUser.role !== expectedRole) {
+            await supabase.auth.signOut();
+            setUser(null);
+            const expectedLabel =
+              ROLE_META[expectedRole]?.shortLabel || expectedRole;
+            return {
+              ok: false,
+              roleMismatch: true,
+              message: `Login ditolak: peran akun di database (${
+                profileUser.roleDisplay || profileUser.role || 'tidak diketahui'
+              }) tidak sesuai dengan peran ${expectedLabel} yang dipilih.`,
+            };
+          }
+
           setUser(profileUser);
 
           return {
@@ -227,6 +255,8 @@ export function AuthProvider({ children }) {
           message:
             err?.message || 'Terjadi kesalahan saat masuk ke akun.',
         };
+      } finally {
+        pendingExpectedRoleRef.current = null;
       }
     },
     [fetchUserProfile]
