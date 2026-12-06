@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5 {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+}
+
+@layer utilities {
+  .bg-lentera-hero {
+    background:
+      radial-gradient(circle at 85% 15%, rgba(20, 184, 166, 0.16), transparent 45%),
+      linear-gradient(155deg, #071426 0%, #0b1f3a 55%, #0f294a 100%);
+  }
+
+  .bg-lentera-auth {
+    background: linear-gradient(160deg, #071426 0%, #0b1f3a 46%, #f8fafc 46.2%, #f8fafc 100%);
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

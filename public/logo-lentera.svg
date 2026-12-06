@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Logo LENTERA">
+  <defs>
+    <linearGradient id="lenteraGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F294A"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#lenteraGrad)"/>
+  <path d="M20 20C20 18.8954 20.8954 18 22 18H31V44H22C20.8954 44 20 43.1046 20 42V20Z" fill="#FFFFFF" fill-opacity="0.95"/>
+  <path d="M44 20C44 18.8954 43.1046 18 42 18H33V44H42C43.1046 44 44 43.1046 44 42V20Z" fill="#CCFBF1"/>
+  <path d="M32 14L34.5 21.5L42 24L34.5 26.5L32 34L29.5 26.5L22 24L29.5 21.5L32 14Z" fill="#14B8A6"/>
+  <circle cx="32" cy="24" r="2.2" fill="#0F172A"/>
+</svg>
